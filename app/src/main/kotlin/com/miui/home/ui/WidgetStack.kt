@@ -15,7 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.GraphicsLayerScope
-import androidx.compose.ui.graphics.LayerOutsets
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -37,7 +36,6 @@ import java.time.LocalDateTime
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.sign
-import kotlin.math.sqrt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -185,14 +183,8 @@ internal enum class StackLayout(
     }
 }
 
-// Map the launcher blur value through the Miuix blur scale, then convert the
-// Gaussian sigma to the radius consumed by HWUI. Allow a three-sigma fringe.
-internal fun GraphicsLayerScope.stackBlur(blur: Float, unit: Float, extend: Boolean) {
-    val sigma = blur * unit * .45f
-    if (sigma <= .5f) return
-    if (extend) outsets = LayerOutsets(((3f * sigma + 1f) / density).dp)
-    setHomeBlur((sigma - .5f) * sqrt(3f) / density)
-}
+@Suppress("UNUSED_PARAMETER")
+internal fun GraphicsLayerScope.stackBlur(blur: Float, unit: Float, extend: Boolean) = Unit
 
 private fun stackFriction(distance: Float, extent: Float): Float {
     val fraction = (distance / extent.coerceAtLeast(1f)).coerceIn(-1f, 1f)

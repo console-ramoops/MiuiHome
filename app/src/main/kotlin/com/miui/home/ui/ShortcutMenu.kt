@@ -25,7 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.LayerOutsets
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -191,17 +190,11 @@ fun ShortcutMenu(ui: Interactions, item: Item, catalog: Catalog) {
                     scaleX = .15f + .85f * progress
                     scaleY = scaleX * (progress + (1f - progress) * .2f * size.width / size.height.coerceAtLeast(1f))
                     alpha = clarity.value
-                    val blur = 40f * (1f - clarity.value).coerceIn(0f, 1f)
-                    if (blur > 0f) {
-                        // Leave the full three-sigma fringe outside the measured glass plate.
-                        outsets = LayerOutsets((blur * 1.732051f + 2f / density).dp)
-                        setHomeBlur(blur)
-                    }
                 }.pointerInput(visible) {
                     if (!visible) awaitPointerEventScope {
                         while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
                     }
-                }, radius = 24.dp, opacity = .77f, light = surface.red > .5f, blur = 60.dp) {
+                }, radius = 24.dp, opacity = .77f, light = surface.red > .5f) {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                     when {
                         item.isStack -> StackMenu(ui, item, content, editable, ink)

@@ -329,9 +329,8 @@ internal fun LaptopApps(
     val gestures = if (query.isEmpty() && open) Modifier.homeGestures(ui, pager, 0, direction, scope) else Modifier
     Box(Modifier.fillMaxSize().then(gestures)) {
         Box(Modifier.fillMaxSize().graphicsLayer {
-            val blur = maxOf(motion.backdrop, if (ui.menu != null) 1f else 0f)
-            setHomeBlur(44f * blur)
-            alpha = 1f - blur * .1f
+            val dim = maxOf(motion.backdrop, if (ui.menu != null) 1f else 0f)
+            alpha = 1f - dim * .1f
         }) {
             HorizontalPager(
                 state = pager, modifier = Modifier.fillMaxSize(),

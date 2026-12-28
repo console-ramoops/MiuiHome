@@ -21,25 +21,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.miui.home.R
-import com.miui.home.BuildConfig
 import com.miui.home.home
 import com.miui.home.launcher.LauncherOverlayConnection
 import com.miui.home.launcher.AssistantOverlay.Blur
@@ -56,8 +51,6 @@ import com.miui.home.widget.currentWeather
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -214,14 +207,6 @@ private fun WorkspaceSurface(
             ui.menuAnchor = null
         }
     }
-    val menuOpen = ui.menu != null || ui.customize?.isFolder == true || ui.panel == Panel.SEARCH || stackPanel?.closing == false
-    val response = when {
-        ui.menu != null -> .33f
-        menuOpen -> .4f
-        else -> .45f
-    } * state.durationScale
-    val menuBlur by animateFloatAsState(if (menuOpen) 1f else 0f,
-        spring(.95f, 39.47842f / (response * response)), label = "Shortcut blur")
     val layer = activity.home.transitions.motion
     val overview = activity.home.overviewMotion
     val drag = overview.drag
@@ -235,16 +220,8 @@ private fun WorkspaceSurface(
     val showTasks by remember(overview) {
         derivedStateOf { overview.inline || overview.drag != null || overviewProgress > .003f }
     }
-    val backgroundBlur = { maxOf(layer.blur, overviewProgress.coerceIn(0f, 1f)) }
     val overviewDock = metrics.tablet && (state.laptop ||
         !ui.home.navigationActions.options.collectAsStateWithLifecycle().value.buttons)
-    val stackBlur = { stackPanel?.frame?.background ?: 0f }
-    val automatic = state.laptop || state.get(Preference.DRAWER_COLOR) == "system"
-    val menuEffect = { maxOf(menuBlur, if (automatic) ui.drawerProgress else 0f).coerceIn(0f, 1f) }
-    val foregroundBlur = { maxOf(folderMotion.backdrop, menuEffect()) }
-    val blur by remember(layer, ui, automatic) {
-        derivedStateOf { foregroundBlur() > .002f || backgroundBlur() > .002f }
-    }
     LaunchedEffect(ui.panel, ui.drawerTracking) {
         if (ui.drawerTracking) return@LaunchedEffect
         val target = if (ui.panel == Panel.DRAWER) 1f else 0f
@@ -408,16 +385,6 @@ private fun WorkspaceSurface(
             offset == 0 || pager.currentPage != 0 || pager.isScrollInProgress || pager.currentPageOffsetFraction > 0f
         }
     }
-    val windowBlur = blur && BuildConfig.FLAVOR != "system"
-    DisposableEffect(windowBlur, metrics.density) {
-        val window = activity.window
-        val flag = android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND
-        if (windowBlur) {
-            window.addFlags(flag)
-            window.attributes = window.attributes.apply { blurBehindRadius = (68 * metrics.density).roundToInt() }
-        }
-        onDispose { if (windowBlur) window.clearFlags(flag) }
-    }
     val target by remember(ui, space, metrics) {
         derivedStateOf { if (ui.folderId == null && !ui.pagingDrag) ui.dropTarget() else null }
     }
@@ -481,30 +448,7 @@ private fun WorkspaceSurface(
         }
     }
 
-    val wallpaper = LocalGlassBackdrop.current
-    var nativeBlur by remember { mutableStateOf(sceneBlurSupported) }
-    val sceneBlur = nativeBlur && activity.primary && overlay?.active != true && wallpaper != null &&
-        !ui.home.wallpaperMotion.scrolling
-    val folderFilter = sceneBlur && showingFolder != null
-    val folderFallback = { if (folderFilter) 0f else folderMotion.backdrop }
-    val wallpaperRadius = {
-        val menu = if (ui.menuAnchor != null) 18f else 46f
-        maxOf(60f * maxOf(folderFallback(), stackBlur()), menu * menuEffect(),
-            if (sceneBlur) 0f else 42f * backgroundBlur())
-    }
-    if (wallpaper != null && !ui.home.wallpaperMotion.scrolling) {
-        WallpaperSample(wallpaper, wallpaperRadius, { folderFilter && folderMotion.backdrop > 0f }) {
-            ui.home.wallpaperMotion.scale
-        }
-    } else if (blur || stackPanel != null) {
-        WallpaperBlurLayer(0.dp, Modifier.fillMaxSize(), wallpaperRadius)
-    }
     val iconSize = (metrics.icon / metrics.density).dp
-    val workspaceBackdrop = rememberLayerBackdrop(onDrawUnderlay = {
-        wallpaper?.let { drawLayer(it.graphicsLayer) }
-    })
-    val menuSample = if (ui.menuAnchor != null && wallpaper != null) Modifier.layerBackdrop(workspaceBackdrop)
-        else Modifier
     val gestures = if (gridPreview) Modifier else Modifier.homeGestures(ui, pager, offset, direction, scope)
     val resize = if (metrics.tablet) {
         val snap = metrics.split?.resizing == true
@@ -519,25 +463,20 @@ private fun WorkspaceSurface(
             translationY = y.value
         }
     } else Modifier
-    // The glass plate is a separate Android view above the pager. Route
-    // this drag through their common parent until its fling has settled.
-    // Inserting a second pointer handler during a folder drag cancels the
-    // original pointer stream, including the UP that commits the drop.
+    // The folder plate sits above the pager. Route this drag through their
+    // common parent until its fling has settled to avoid cancelling drops.
     val routePageDrag = ui.draggingId == null && (closingFolder || pagingFromFolder)
     val handoff = if (routePageDrag) Modifier.then(fling.observe()).scrollable(
         pager, Orientation.Horizontal, reverseDirection = direction > 0f, flingBehavior = fling,
     ) else Modifier
     Box(Modifier.fillMaxSize().then(gestures).then(handoff).graphicsLayer {
-        val progress = if (sceneBlur) 0f else backgroundBlur()
-        setHomeBlur(22f * progress)
+        val progress = maxOf(layer.blur, overviewProgress.coerceIn(0f, 1f))
         alpha = (1f - .55f * progress) * (activity.userPresent?.opacity ?: 1f)
         scaleX = minOf(layer.scale, overview.homeScale, 1f - .05f * overviewProgress.coerceIn(0f, 1f))
         scaleY = scaleX
-    }.sceneSource(sceneBlur) { backgroundBlur() >= .25f }) {
+    }) {
         Spacer(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(.13f * zoom.shade)) })
-        Box(Modifier.fillMaxSize().then(menuSample).graphicsLayer {
-            val foreground = if (ui.menuAnchor != null) 16f else 19f
-            setHomeBlur(maxOf(44f * folderFallback(), 49f * stackBlur(), foreground * menuEffect()))
+        Box(Modifier.fillMaxSize().graphicsLayer {
             val progress = overlay?.progress ?: 0f
             val dim = when {
                 overlap -> .8f * (progress - .5f).coerceAtLeast(0f)
@@ -559,7 +498,7 @@ private fun WorkspaceSurface(
                 modifier = Modifier.fillMaxSize().then(resize).then(fling.observe()),
                 userScrollEnabled = !routePageDrag && !ui.inModal && ui.draggingId == null && ui.resizing == null &&
                     folder == null && overlay?.active != true,
-                beyondViewportPageCount = 1,
+                beyondViewportPageCount = 0,
                 flingBehavior = fling,
                 key = { index -> if (index < offset) -1L else space.screens.getOrNull(index - offset) ?: space.nextScreen }
             ) { index ->
@@ -576,7 +515,7 @@ private fun WorkspaceSurface(
                         scaleX = zoom.scale * (.95f + .05f * visibility)
                         scaleY = scaleX
                         translationY = zoom.shift
-                    }.pageEffect(pager, index, ui.previewEffect ?: state.get(Preference.EFFECT), metrics, direction)) {
+                    }.pageEffect(pager, index, ui.previewEffect ?: state.get(Preference.EFFECT))) {
                         HomePage(ui, state, catalog, id, metrics, now, weather, showingFolder?.id)
                         if (gridPreview) Box(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null) {})
                     }
@@ -604,18 +543,12 @@ private fun WorkspaceSurface(
         }
 
         if (showingFolder != null) {
-            if (folderFilter) {
-                SceneBlurLayer(Modifier.fillMaxSize(), { folderMotion.backdrop }, SceneFilter.Folder, metrics.unit) {
-                    nativeBlur = false
-                }
-            }
             key(showingFolder.id) {
                 Box(Modifier.fillMaxSize().graphicsLayer {
-                    setHomeBlur(19f * menuBlur)
                     scaleX = zoom.scale
                     scaleY = scaleX
                 }) {
-                    FolderSurface(ui, showingFolder, state, catalog, metrics, folderMotion, folderFilter)
+                    FolderSurface(ui, showingFolder, state, catalog, metrics, folderMotion, false)
                 }
             }
         }
@@ -628,34 +561,19 @@ private fun WorkspaceSurface(
                 }
             }
         }
-        // Build the first visible grid after Home has settled, outside the
-        // input frame that starts a swipe. The hidden pager draws no pixels.
-        var prepared by remember(state.drawer) { mutableStateOf(false) }
-        LaunchedEffect(state.drawer) {
-            if (state.drawer) {
-                delay(550)
-                prepared = true
-            }
-        }
         val search = ui.panel == Panel.SEARCH
         val activeDrawer = ui.showingDrawer || search
         if (state.laptop && ui.showingDrawer && !ui.workOnly && !search) {
-            if (sceneBlur) {
-                SceneBlurLayer(Modifier.fillMaxSize(), { ui.drawerProgress }, SceneFilter.Workbench, metrics.unit) { nativeBlur = false }
-            } else {
-                Spacer(Modifier.fillMaxSize().drawBehind {
-                    drawRect(Color(0xFF828282).copy(alpha = ui.drawerProgress * .20f))
-                })
-            }
+            Spacer(Modifier.fillMaxSize().drawBehind {
+                drawRect(Color(0xFF828282).copy(alpha = ui.drawerProgress * .20f))
+            })
             LaptopApps(ui, state, catalog, metrics, now, weather)
             if (!externalDock) Hotseat(ui, state, catalog, metrics, null)
-        } else if (activeDrawer || prepared) {
-            val semantics = if (activeDrawer) Modifier else Modifier.clearAndSetSemantics {}
-            Box(Modifier.fillMaxSize().then(semantics).graphicsLayer {
+        } else if (activeDrawer) {
+            Box(Modifier.fillMaxSize().graphicsLayer {
                 val progress = if (search) 1f else ui.drawerProgress
                 alpha = if (progress > 0f) 1f else 0f
                 translationY = (1f - progress) * size.height
-                setHomeBlur(19f * menuBlur)
             }) {
                 AppDrawer(ui, state, catalog, search)
             }
@@ -671,9 +589,7 @@ private fun WorkspaceSurface(
         if (ui.panel == Panel.SEARCH_MENU) SearchBarMenu(ui, metrics)
         ui.menuAnchor?.let { item ->
             key(item.id) {
-                CompositionLocalProvider(LocalGlassBackdrop provides workspaceBackdrop.takeIf { wallpaper != null }) {
-                    ShortcutMenu(ui, item, catalog)
-                }
+                ShortcutMenu(ui, item, catalog)
             }
         }
         if (stackPanel != null) ExpandedStack(ui, stackPanel, state, catalog, now, weather)
@@ -687,10 +603,9 @@ private fun WorkspaceSurface(
         if (activity.primary) layer.ReturningIcons(catalog, space, iconSize, aboveDock = true)
     }
     if (activity.primary) {
-        if (sceneBlur) SceneBlurLayer(Modifier.fillMaxSize(), backgroundBlur) { nativeBlur = false }
-        else Spacer(Modifier.fillMaxSize().drawBehind {
+        Spacer(Modifier.fillMaxSize().drawBehind {
             val shade = layer.blur * (1f - overviewProgress.coerceIn(0f, 1f))
-            if (shade > 0f) drawRect(Color.Black.copy(alpha = .18f * shade))
+            if (shade > 0f) drawRect(Color.Black.copy(alpha = .24f * shade))
         })
         layer.IconOverlay(catalog, iconSize)
         if (showTasks) {
@@ -698,7 +613,7 @@ private fun WorkspaceSurface(
                 activity.search.takeIf { it.active } ?: overlay?.takeIf { it.active }
             }
             val cards: @Composable () -> Unit = {
-                activity.Overview(state, 0, drag, { overviewProgress }, sceneBlur) { overview.close() }
+                activity.Overview(state, 0, drag, { overviewProgress }, false) { overview.close() }
             }
             if (pane == null) cards()
             else OverlayOverview(pane, overview, { overviewProgress }, cards)
@@ -727,24 +642,18 @@ private fun OverlayOverview(
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-        val blurWindow = window?.takeIf { it.windowManager.isCrossWindowBlurEnabled }
-        val radius = with(LocalDensity.current) { 64.dp.toPx() }
-        DisposableEffect(window, blurWindow, pane) {
+        DisposableEffect(window, pane) {
             window?.apply {
                 setDimAmount(0f)
                 setWindowAnimations(0)
                 isNavigationBarContrastEnforced = false
                 WindowCompat.getInsetsController(this, decorView).isAppearanceLightNavigationBars = false
             }
-            blurWindow?.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-            onDispose { if (blurWindow == null) pane.setOverviewProgress(0f) }
+            onDispose { pane.setOverviewProgress(0f) }
         }
-        LaunchedEffect(pane, blurWindow, radius) {
+        LaunchedEffect(pane) {
             snapshotFlow { progress().coerceIn(0f, 1f) }.collect { amount ->
-                if (blurWindow == null) pane.setOverviewProgress(amount)
-                else blurWindow.attributes = blurWindow.attributes.apply {
-                    blurBehindRadius = (radius * amount).roundToInt()
-                }
+                pane.setOverviewProgress(amount)
             }
         }
         cards()
@@ -757,53 +666,13 @@ fun Launcher.isDefaultHome(): Boolean =
 private fun PagerState.assistantProgress() = (1f - currentPage - currentPageOffsetFraction).coerceIn(0f, 1f)
 
 private fun Modifier.pageEffect(
-    pager: PagerState, page: Int, effect: String, metrics: Geometry, direction: Float,
+    pager: PagerState, page: Int, effect: String,
 ): Modifier {
+    // Avoid 3D camera projections and rotation passes on SkiaGL / Vulkan 1.0 GPUs.
     if (effect == "slide") return this
     return graphicsLayer {
         val fraction = (pager.currentPage - page + pager.currentPageOffsetFraction).coerceIn(-1f, 1f)
-        val distance = abs(fraction)
-        val offset = fraction * direction
-        val center = .5f + (metrics.status - metrics.navigation * .5f) / (2f * size.height.coerceAtLeast(1f))
-        // Android's camera projects 72 screen pixels per unit of lens distance.
-        val projection = 1400f * metrics.unit
-        when (effect) {
-            "fade" -> alpha = 1f - distance
-            "carousel" -> {
-                transformOrigin = TransformOrigin(.5f, 1f - 26f * metrics.unit / size.height.coerceAtLeast(1f))
-                rotationZ = -offset * 30f
-            }
-            "stack" -> if (fraction > 0f) {
-                transformOrigin = TransformOrigin(.5f, center)
-                translationX = offset * size.width
-                scaleX = 1f - .4f * distance
-                scaleY = scaleX
-                alpha = 1f - distance
-            }
-            "cube" -> {
-                cameraDistance = projection / 72f
-                transformOrigin = TransformOrigin(if (offset > 0f) 1f else 0f, center)
-                rotationY = -offset * 90f
-            }
-            "page", "rotate" -> {
-                val turning = effect == "page"
-                val scale = if (turning) 1f + .3f * fraction else 1f
-                val angle = Math.toRadians((-offset * if (turning) 45.0 else 90.0))
-                val shift = (if (turning) fraction - .3f * distance else fraction) * direction * size.width
-                // The launcher projects the translation together with the page.
-                // RenderNode applies translation afterwards, so fold the extra
-                // horizontal component into the rotated basis before projecting.
-                val depth = kotlin.math.sin(angle).toFloat() * scale
-                cameraDistance = projection / 72f
-                val horizontal = kotlin.math.cos(angle).toFloat() * scale - depth * shift / projection
-                transformOrigin = TransformOrigin(.5f, center)
-                translationX = shift
-                rotationY = Math.toDegrees(kotlin.math.atan2(depth, horizontal).toDouble()).toFloat()
-                scaleX = kotlin.math.hypot(horizontal, depth)
-                scaleY = scale
-                alpha = 1f - distance
-            }
-        }
+        alpha = 1f - abs(fraction)
     }
 }
 

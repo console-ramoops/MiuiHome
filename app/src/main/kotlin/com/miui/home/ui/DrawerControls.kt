@@ -88,7 +88,7 @@ internal fun DrawerTabs(
                 val selection by animateFloatAsState(if (checked) 1f else 0f, spring(.92f, 480f), label = "Active tab")
                 Glass(Modifier.height(40.dp).selectable(checked, role = Role.Tab, onClick = {
                     scope.launch { pager.animateScrollToPage(index, animationSpec = spring(.9f, 375f)) }
-                }), 20.dp, ContinuousCapsule, opacity = .13f, blur = 24.dp) {
+                }), 20.dp, ContinuousCapsule, opacity = .13f) {
                     Spacer(Modifier.matchParentSize().graphicsLayer { alpha = selection }.background(Color(0xFF0087FF)))
                     Text(label, Modifier.align(Alignment.Center).padding(horizontal = 14.dp),
                         fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1,
@@ -101,7 +101,7 @@ internal fun DrawerTabs(
             Glass(Modifier.size(40.dp).pressScale {
                 context.startActivity(Intent(context, AllAppsSettingsActivity::class.java)
                     .putExtra("is_drawer_setting", true))
-            }, 20.dp, ContinuousCapsule, opacity = .14f, blur = 24.dp) {
+            }, 20.dp, ContinuousCapsule, opacity = .14f) {
                 Icon(MiuixIcons.Symbol.Settings.toImageVector(), stringResource(R.string.drawer_settings_action),
                     Modifier.align(Alignment.Center).size(22.dp), tint = ink)
             }
@@ -140,7 +140,7 @@ internal fun DrawerSearch(
     }
     if (laptop) {
         Box(modifier.height(44.dp).background(ink.copy(.12f), ContinuousCapsule)) { input() }
-    } else Glass(modifier.height(44.dp), radius = 22.dp, shape = ContinuousCapsule, opacity = .14f, blur = 32.dp) {
+    } else Glass(modifier.height(44.dp), radius = 22.dp, shape = ContinuousCapsule, opacity = .14f) {
         input()
     }
 }
@@ -160,7 +160,7 @@ internal fun DrawerFilters(
         }
     }
     Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Glass(Modifier.weight(1f).fillMaxHeight(), 22.dp, ContinuousCapsule, .13f, blur = 30.dp) {
+        Glass(Modifier.weight(1f).fillMaxHeight(), 22.dp, ContinuousCapsule, .13f) {
             LazyRow(Modifier.fillMaxSize(), state = scroll, contentPadding = PaddingValues(horizontal = 2.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
                 items(filterTints.size) { index ->
@@ -186,7 +186,7 @@ internal fun DrawerFilters(
                 }
             }
         }
-        Glass(Modifier.size(44.dp).pressScale(search), 22.dp, ContinuousCapsule, .14f, blur = 30.dp) {
+        Glass(Modifier.size(44.dp).pressScale(search), 22.dp, ContinuousCapsule, .14f) {
             Icon(MiuixIcons.Symbol.Search.toImageVector(), stringResource(R.string.search),
                 Modifier.align(Alignment.Center).size(21.dp), tint = ink)
         }

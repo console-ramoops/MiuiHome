@@ -33,7 +33,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.draw.drawBehind
@@ -52,8 +51,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.IntOffset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -202,10 +199,8 @@ private fun DrawerContent(ui: Interactions, state: HomeState, catalog: Catalog, 
     val rowHeight = (metrics.rowHeight / metrics.unit).dp
     val pins = if (ui.tablet && !ui.workOnly) ui.home.mirror.pins.collectAsStateWithLifecycle().value else emptyList()
     val horizontal = (metrics.left / metrics.unit).coerceIn(0f, 28f).dp
-    val back = LocalGlassBackdrop.current
-    val panel = rememberLayerBackdrop(onDrawUnderlay = { back?.let { drawLayer(it.graphicsLayer) } })
     Box(Modifier.fillMaxSize().background(background.copy(opacity))) {
-        Box(Modifier.fillMaxSize().layerBackdrop(panel)) {
+        Box(Modifier.fillMaxSize()) {
             if (searching) {
                 SideEffect { ui.drawerScrolled = { true } }
                 val results = if (query.isEmpty()) suggested else filtered
@@ -261,7 +256,7 @@ private fun DrawerContent(ui: Interactions, state: HomeState, catalog: Catalog, 
                             if (group != null) item {
                                 Column(Modifier.fillMaxWidth().height(rowHeight).padding(top = 10.dp)
                                     .pressScale { editing = group }, horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Glass(Modifier.size((metrics.icon / metrics.unit).dp), 15.dp, opacity = .17f, blur = 30.dp) {
+                                    Glass(Modifier.size((metrics.icon / metrics.unit).dp), 15.dp, opacity = .17f) {
                                         Icon(MiuixIcons.Symbol.Edit.toImageVector(), null,
                                             Modifier.align(Alignment.Center).size(29.dp), tint = ink)
                                     }
@@ -277,24 +272,22 @@ private fun DrawerContent(ui: Interactions, state: HomeState, catalog: Catalog, 
                 }
             }
         }
-        CompositionLocalProvider(LocalGlassBackdrop provides panel) {
-            Box(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 28.dp, end = 28.dp, top = 30.dp)) {
-                if (!searching) DrawerTabs(categories, pager, ink, ui.activity.primary)
-                else Glass(Modifier.align(Alignment.CenterEnd).size(40.dp).pressScale(::stopSearch),
-                    20.dp, ContinuousCapsule, .16f, blur = 28.dp) {
-                    Icon(MiuixIcons.Symbol.Close1.toImageVector(), stringResource(R.string.close),
-                        Modifier.align(Alignment.Center).size(21.dp), tint = ink)
-                }
+        Box(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 28.dp, end = 28.dp, top = 30.dp)) {
+            if (!searching) DrawerTabs(categories, pager, ink, ui.activity.primary)
+            else Glass(Modifier.align(Alignment.CenterEnd).size(40.dp).pressScale(::stopSearch),
+                20.dp, ContinuousCapsule, .16f) {
+                Icon(MiuixIcons.Symbol.Close1.toImageVector(), stringResource(R.string.close),
+                    Modifier.align(Alignment.Center).size(21.dp), tint = ink)
             }
-            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().imePadding()
-                .padding(horizontal = 28.dp, vertical = 8.dp)) {
-                if (colorsEnabled) DrawerFilters(selectedColor, ink, { color, center ->
-                    revealOrigin = center
-                    selectedColor = color
-                }, { searching = true })
-                else DrawerSearch(field, focus, ink, Modifier.fillMaxWidth(), { searching = true }) {
-                    filtered.firstOrNull()?.let { launch(it, null) }
-                }
+        }
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().imePadding()
+            .padding(horizontal = 28.dp, vertical = 8.dp)) {
+            if (colorsEnabled) DrawerFilters(selectedColor, ink, { color, center ->
+                revealOrigin = center
+                selectedColor = color
+            }, { searching = true })
+            else DrawerSearch(field, focus, ink, Modifier.fillMaxWidth(), { searching = true }) {
+                filtered.firstOrNull()?.let { launch(it, null) }
             }
         }
     }
