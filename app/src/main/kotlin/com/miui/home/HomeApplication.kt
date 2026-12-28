@@ -79,7 +79,8 @@ val Context.home: HomeApplication get() = applicationContext as HomeApplication
 
 class HomeApplication : Application() {
     private val systemPreferences by lazy { SystemPreferences(this) }
-    val transitions by lazy { HomeTransitions(this) }
+    private val transitionsLazy = lazy { HomeTransitions(this) }
+    val transitions by transitionsLazy
     val systemUi by lazy { SystemUiConnection(this) }
     val navigationActions by lazy { NavigationActions(this) }
     val wallpaperMotion by lazy { WallpaperMotion(this) }
@@ -87,7 +88,8 @@ class HomeApplication : Application() {
     val splitScreen = com.miui.home.recents.SplitScreen()
     internal val desktopWindows by lazy { com.miui.home.recents.DesktopWindows(this) }
     internal var appDock: com.miui.home.ui.AppDock? = null
-    val apps by lazy { AppCatalog(this) }
+    private val appsLazy = lazy { AppCatalog(this) }
+    val apps by appsLazy
     internal val maml by lazy { com.miui.home.widget.SystemMaml.find(this) }
     internal val toggles by lazy { ToggleShortcuts(this) }
     internal val folderPredictions by lazy { FolderPredictions(this) }
@@ -462,6 +464,24 @@ class HomeApplication : Application() {
         if (BuildConfig.FLAVOR == "system" && state.value != null && isLauncherTablet()) {
             edit { systemPreferences.tabletState(it) }
         }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level < TRIM_MEMORY_UI_HIDDEN) return
+        com.miui.home.ui.FactoryArt.clear()
+        if (transitionsLazy.isInitialized()) transitionsLazy.value.trimMemory()
+        if (appsLazy.isInitialized()) {
+            val keep = if (level >= TRIM_MEMORY_BACKGROUND) 0f else .5f
+            appsLazy.value.trimMemory(keep)
+        }
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        com.miui.home.ui.FactoryArt.clear()
+        if (transitionsLazy.isInitialized()) transitionsLazy.value.trimMemory()
+        if (appsLazy.isInitialized()) appsLazy.value.trimMemory(0f)
     }
 
     fun toast(message: Int) = mainExecutor.execute {
