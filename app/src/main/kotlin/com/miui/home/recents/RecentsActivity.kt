@@ -5,15 +5,11 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
-import android.graphics.Canvas
 import android.graphics.Matrix
-import android.graphics.Paint
-import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
-import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -51,8 +47,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
-import androidx.compose.ui.graphics.asAndroidPath
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.draw.drawWithContent
 import com.miui.home.model.toIconBitmap
 import com.miui.home.ui.IconImage
@@ -120,8 +114,6 @@ class RecentsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableWallpaperEdges()
-        window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-        window.attributes = window.attributes.apply { blurBehindRadius = (64 * resources.displayMetrics.density).toInt() }
         home.overview.value = true
         setContent {
             HomeTheme {
@@ -816,59 +808,28 @@ internal fun Context.recentMemory(): RecentMemory {
 }
 
 @Composable
+@Suppress("UNUSED_PARAMETER")
 private fun TaskHeaderIcon(task: RecentTask, depth: () -> Float, size: Dp) {
-    // Leave the blur kernel transparent space on every side of the icon.
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
-        Box(Modifier.requiredSize(size + 28.dp).graphicsLayer {
-            setHomeBlur(((-depth() - .30f) * 8f).coerceIn(0f, 1f) * 4f)
-        }.padding(14.dp)) {
-            if (task.app != null) AppIcon(task.app, size) else {
-                val context = LocalContext.current
-                val image by produceState<Bitmap?>(null, task.component, task.userId) {
-                    value = withContext(Dispatchers.IO) {
-                        runCatching {
-                            val pm = context.packageManager
-                            val launcher = context.getSystemService(android.content.pm.LauncherApps::class.java)
-                            val user = android.os.UserHandle.getUserHandleForUid(task.userId * 100000)
-                            val info = launcher.getApplicationInfo(task.packageName, 0, user)
-                            info.loadIcon(pm).toIconBitmap()
-                        }.getOrNull()
-                    }
+        if (task.app != null) AppIcon(task.app, size) else {
+            val context = LocalContext.current
+            val image by produceState<Bitmap?>(null, task.component, task.userId) {
+                value = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val pm = context.packageManager
+                        val launcher = context.getSystemService(android.content.pm.LauncherApps::class.java)
+                        val user = android.os.UserHandle.getUserHandleForUid(task.userId * 100000)
+                        val info = launcher.getApplicationInfo(task.packageName, 0, user)
+                        info.loadIcon(pm).toIconBitmap()
+                    }.getOrNull()
                 }
-                image?.let { IconImage(it, 7.dp, Modifier.fillMaxSize(), bloom = false) }
             }
+            image?.let { IconImage(it, 7.dp, Modifier.fillMaxSize(), bloom = false) }
         }
     }
 }
 
-// ClipRSuperellipse samples one corner for the whole deck. A full path clip
-// otherwise requires new screen-sized masks as each card is scaled and moved.
-internal class TaskCorners(val radius: Float) {
-    val mask: BitmapShader by lazy(LazyThreadSafetyMode.NONE) {
-        val side = (radius * 2).roundToInt().coerceAtLeast(1) + 1
-        val bitmap = Bitmap.createBitmap(side, side, Bitmap.Config.ALPHA_8)
-        val path = continuousPath(Size(side * 2f, side * 2f), radius)
-        Canvas(bitmap).drawPath(path.asAndroidPath(), Paint(Paint.ANTI_ALIAS_FLAG))
-        BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
-            setFilterMode(BitmapShader.FILTER_MODE_LINEAR)
-        }
-    }
-}
-
-private const val TASK_SNAPSHOT = """
-uniform shader snapshot;
-uniform shader corner;
-uniform float2 bounds;
-uniform half brightness;
-layout(color) uniform half4 background;
-
-half4 main(float2 p) {
-    half4 color = snapshot.eval(p);
-    half mask = corner.eval(min(p, bounds - p)).a;
-    half3 rgb = color.rgb + background.rgb * (1.0 - color.a);
-    return half4(rgb * brightness, 1.0) * mask;
-}
-"""
+internal class TaskCorners(val radius: Float)
 
 // TaskThumbnail rotates an old snapshot into the current display orientation
 // before cropping. Keep the hardware bitmap intact across orientation changes.
@@ -901,9 +862,14 @@ private fun TaskPreview.shader(size: Size, displayRotation: Int): BitmapShader {
 
 @Composable
 internal fun TaskPreviewImage(frame: TaskPreview, title: String?, blurred: Boolean) {
+    if (blurred) {
+        Spacer(Modifier.fillMaxSize().background(if (isSystemInDarkTheme()) Color(0xFF26262A) else Color(0xFFF7F7F8))
+            .semantics { if (title != null) contentDescription = title })
+        return
+    }
     val rotation = LocalOverviewRotation.current?.rootRotation ?: LocalView.current.display?.rotation ?: 0
     val content = Modifier.fillMaxSize().semantics { if (title != null) contentDescription = title }
-    Spacer(content.homeBlur(if (blurred) 34.dp else 0.dp).drawWithCache {
+    Spacer(content.drawWithCache {
         val fill = ShaderBrush(frame.shader(size, rotation))
         onDrawBehind { drawRect(fill) }
     })
@@ -915,28 +881,13 @@ internal fun TaskImage(task: RecentTask, frame: TaskPreview?, blurred: Boolean, 
     val background = if (isSystemInDarkTheme()) Color(0xFF26262A) else Color(0xFFF7F7F8)
     val surface = if (frame != null) modifier.semantics { contentDescription = task.title } else modifier
     fun dim() = .5f * ((-depth() - .23f) * 2.5f).coerceIn(0f, 1f)
-    if (frame != null && !blurred) {
-        val rotation = LocalOverviewRotation.current?.rootRotation ?: LocalView.current.display?.rotation ?: 0
-        val shader = remember { RuntimeShader(TASK_SNAPSHOT) }
-        Spacer(surface.drawWithCache {
-            shader.setInputShader("snapshot", frame.shader(size, rotation))
-            shader.setInputShader("corner", corners.mask)
-            shader.setFloatUniform("bounds", size.width, size.height)
-            shader.setColorUniform("background", background.toArgb())
-            val fill = ShaderBrush(shader)
-            onDrawBehind {
-                shader.setFloatUniform("brightness", 1f - dim())
-                drawRect(fill)
-            }
-        })
-        return
-    }
     Box(surface.clip(WindowCorners(corners.radius).shape()).drawWithContent {
         drawContent()
         val amount = dim()
         if (amount > 0f) drawRect(Color.Black.copy(alpha = amount))
     }.background(background), contentAlignment = Alignment.Center) {
-        if (frame != null) TaskPreviewImage(frame, null, blurred = true)
+        // Never expose unblurred content when a task is marked private/blurred.
+        if (frame != null && !blurred) TaskPreviewImage(frame, null, blurred = false)
         else task.app?.let { AppIcon(it, 58.dp) }
     }
 }

@@ -2,8 +2,8 @@ package com.miui.home.recents
 
 import android.animation.ValueAnimator
 import android.graphics.BitmapShader
+import android.graphics.Matrix
 import android.graphics.Rect
-import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.view.Choreographer
 import androidx.compose.foundation.Canvas
@@ -341,12 +341,10 @@ class HomeMotion {
                 }
                 val image = loaded
                 if (image != null) {
+                    val matrix = remember(image) { Matrix() }
                     val shader = remember(image) {
-                        RuntimeShader(MORPH_ICON).apply {
-                            setInputShader("icon", BitmapShader(image, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
-                                setFilterMode(BitmapShader.FILTER_MODE_LINEAR)
-                            })
-                            setFloatUniform("source", image.width.toFloat(), image.height.toFloat())
+                        BitmapShader(image, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+                            setFilterMode(BitmapShader.FILTER_MODE_LINEAR)
                         }
                     }
                     val brush = remember(shader) { ShaderBrush(shader) }
@@ -367,8 +365,15 @@ class HomeMotion {
                             val pose = layer.pose
                             if (pose != null && pose.alpha < 1f) {
                                 val bounds = Size(pose.width, pose.height)
+                                val side = maxOf(1f, minOf(pose.width, pose.height))
+                                val scaleFactor = side / minOf(image.width, image.height).toFloat()
+                                matrix.setScale(scaleFactor, scaleFactor)
+                                matrix.postTranslate(
+                                    (pose.width - image.width * scaleFactor) * .5f,
+                                    (pose.height - image.height * scaleFactor) * .5f,
+                                )
+                                shader.setLocalMatrix(matrix)
                                 val mask = continuousPath(bounds, pose.radius)
-                                shader.setFloatUniform("bounds", pose.width, pose.height)
                                 scale(this.size.width / pose.width, this.size.height / pose.height, Offset.Zero) {
                                     clipPath(mask) { drawRect(brush, size = bounds) }
                                 }
@@ -380,19 +385,3 @@ class HomeMotion {
         }
     }
 }
-
-// Extend the edge colour into the changing window bounds without stretching the emblem.
-private const val MORPH_ICON = """
-uniform shader icon;
-uniform float2 source;
-uniform float2 bounds;
-
-half4 main(float2 point) {
-    float2 local = point - 0.5 * bounds;
-    float side = max(1.0, min(bounds.x, bounds.y));
-    float2 uv = clamp(local / side + 0.5, 0.025, 0.975);
-    half4 base = icon.eval(uv * source);
-    half4 fill = icon.eval(clamp(uv, 0.12, 0.88) * source);
-    return base + fill * (1.0 - base.a);
-}
-"""
