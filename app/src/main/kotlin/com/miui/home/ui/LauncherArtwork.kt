@@ -16,13 +16,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.graphics.createBitmap
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.compose.currentStateAsState
-import com.airbnb.lottie.compose.LottieAnimation
-import com.airbnb.lottie.compose.LottieCompositionSpec
-import com.airbnb.lottie.compose.LottieConstants
-import com.airbnb.lottie.compose.rememberLottieComposition
 import com.caverock.androidsvg.SVG
 import java.io.InputStream
 import java.util.zip.ZipFile
@@ -93,21 +86,7 @@ internal fun Illustration(file: String?, modifier: Modifier, width: Int = 432, f
 }
 
 @Composable
+@Suppress("UNUSED_PARAMETER")
 internal fun MotionIllustration(name: String, modifier: Modifier, fallback: @Composable () -> Unit) {
-    val context = LocalContext.current.applicationContext
-    key(name) {
-        val data by produceState<String?>(null) {
-            value = withContext(Dispatchers.IO) { FactoryArt.animation(context, name) }
-        }
-        val json = data
-        val composition = if (json == null) null else rememberLottieComposition(
-            LottieCompositionSpec.JsonString(json), cacheKey = "launcher:$name"
-        ).value
-        if (composition == null) fallback()
-        else {
-            val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-            LottieAnimation(composition, modifier, isPlaying = lifecycle.isAtLeast(Lifecycle.State.STARTED),
-                iterations = LottieConstants.IterateForever, contentScale = ContentScale.FillBounds)
-        }
-    }
+    fallback()
 }

@@ -47,8 +47,8 @@ fun Sheet(title: String, dismiss: () -> Unit, content: @Composable ColumnScope.(
     GlassBottomSheet(
         show = shown,
         title = title,
-        progressiveBlur = true,
-        backdrop = LocalPanelBackdrop.current,
+        progressiveBlur = false,
+        backdrop = null,
         onDismissRequest = { shown = false },
         onDismissFinished = dismiss,
         startAction = {

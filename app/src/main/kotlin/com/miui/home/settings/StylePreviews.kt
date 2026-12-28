@@ -2,11 +2,6 @@ package com.miui.home.settings
 
 import android.graphics.Paint
 import android.graphics.Typeface
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -166,16 +161,12 @@ private fun Miniature(key: String, option: String, backOnRight: Boolean, modifie
             color = android.graphics.Color.WHITE
         }
     }
-    val gesture = if (option == GESTURES) {
-        val loop = rememberInfiniteTransition(label = "Gesture preview")
-        loop.animateFloat(0f, 1f, infiniteRepeatable(tween(2750, easing = LinearEasing)), label = "Swipe")
-    } else null
     Canvas(modifier.background(gradient)) {
         val factor = size.width / 100f
         withTransform({ scale(factor, factor, Offset.Zero) }) {
             when (key) {
                 Preference.RECENTS -> recentStyle(option)
-                else -> miniatureHome(key, option, paint, gesture?.value ?: 0f, backOnRight)
+                else -> miniatureHome(key, option, paint, 0f, backOnRight)
             }
         }
     }

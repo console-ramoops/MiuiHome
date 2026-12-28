@@ -18,7 +18,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -31,7 +30,6 @@ import com.miui.home.model.HomeState
 import com.miui.home.model.Preference
 import com.miui.home.ui.Illustration
 import com.miui.home.ui.drawContinuousRect
-import com.miui.home.ui.setHomeBlur
 import com.miui.home.ui.settingLabel
 import com.miui.home.ui.wallpaperImage
 import top.yukonga.miuix.kmp.basic.Card
@@ -116,13 +114,7 @@ private fun DrawerSample(mode: String, image: ImageBitmap?, large: Boolean, opac
     }
     Box(Modifier.fillMaxSize().background(tint)) {
         if (image != null && (mode == "system" || large)) {
-            Image(image, null, Modifier.fillMaxSize().graphicsLayer {
-                if (large && mode == "system") {
-                    scaleX = 1.12f
-                    scaleY = scaleX
-                    setHomeBlur(10f)
-                }
-            }, contentScale = ContentScale.Crop)
+            Image(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
         if (mode != "system") Spacer(Modifier.fillMaxSize().background(tint.copy(alpha = opacity)))
         if (large) Illustration("uimode_drawer_icon.webp",

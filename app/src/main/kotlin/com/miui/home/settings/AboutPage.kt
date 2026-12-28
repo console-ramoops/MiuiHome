@@ -1,11 +1,8 @@
 package com.miui.home.settings
 
-import android.animation.ValueAnimator
-import android.graphics.RuntimeShader
-import android.os.SystemClock
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +23,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -36,8 +32,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
@@ -55,14 +51,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
 import com.miui.home.BuildConfig
 import com.miui.home.R
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -71,8 +62,6 @@ import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.VerticalScrollBar
 import top.yukonga.miuix.kmp.basic.rememberScrollBarAdapter
-import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
@@ -97,7 +86,6 @@ internal fun AboutPage(tablet: Boolean, back: () -> Unit, open: (String) -> Unit
         return
     }
     val colors = MiuixTheme.colorScheme
-    val backdrop = rememberLayerBackdrop(backgroundColor = colors.surface)
     val scroll = MiuixScrollBehavior(canScroll = { false })
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val density = LocalDensity.current
@@ -121,10 +109,10 @@ internal fun AboutPage(tablet: Boolean, back: () -> Unit, open: (String) -> Unit
         GlassTopAppBar(
             title = stringResource(R.string.about),
             titleAlpha = progress,
-            backdrop = backdrop,
+            backdrop = null,
             isContentScrolled = list.canScrollBackward,
             expandable = false,
-            progressiveBlur = true,
+            progressiveBlur = false,
             scrollBehavior = scroll,
             navigationIcon = {
                 GlassIconButton(onClick = back) {
@@ -137,7 +125,7 @@ internal fun AboutPage(tablet: Boolean, back: () -> Unit, open: (String) -> Unit
         val safeWidth = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
         val padding = PaddingValues(start = side, end = side, top = insets.calculateTopPadding(),
             bottom = insets.calculateBottomPadding())
-        Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
+        Box(Modifier.fillMaxSize()) {
             AboutBackground(progress)
             Column(Modifier.fillMaxWidth().then(safeWidth).clearAndSetSemantics {}
                 .padding(top = insets.calculateTopPadding() + 92.dp, start = 12.dp, end = 12.dp)
@@ -210,52 +198,14 @@ private fun LicensePage(tablet: Boolean, back: () -> Unit) {
     }
 }
 
-private const val ABOUT_BACKGROUND = """
-uniform float2 viewport;
-uniform float phase;
-uniform float dark;
-
-half4 main(float2 coord) {
-    float2 p = coord / viewport;
-    float2 drift = float2(cos(phase), sin(phase)) * 0.16;
-    float a = smoothstep(0.0, 0.92, distance(p, float2(0.18, 0.18) + drift));
-    float b = smoothstep(0.0, 0.84, distance(p, float2(0.88, 0.08) - drift));
-    half3 sky = mix(half3(0.64, 0.77, 1.0), half3(0.07, 0.12, 0.37), dark);
-    half3 rose = mix(half3(1.0, 0.81, 0.9), half3(0.31, 0.11, 0.32), dark);
-    half3 violet = mix(half3(0.84, 0.81, 1.0), half3(0.13, 0.1, 0.26), dark);
-    half3 rgb = mix(mix(rose, violet, b), sky, 1.0 - a);
-    half opacity = (1.0 - smoothstep(0.06, 0.79, p.y)) * 0.86;
-    return half4(rgb * opacity, opacity);
-}
-"""
-
 @Composable
 private fun AboutBackground(progress: () -> Float) {
-    val owner = LocalLifecycleOwner.current
     val dark = isSystemInDarkTheme()
-    val shader = remember(dark) { RuntimeShader(ABOUT_BACKGROUND).apply { setFloatUniform("dark", if (dark) 1f else 0f) } }
-    val brush = remember(shader) { ShaderBrush(shader) }
-    val visible by remember(progress) { derivedStateOf { progress() < 1f } }
-    val phase = produceState(0f, owner, visible) {
-        if (!visible || !ValueAnimator.areAnimatorsEnabled()) return@produceState
-        owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            while (isActive) {
-                value = (SystemClock.uptimeMillis() % 21_000L) * (2f * Math.PI.toFloat() / 21_000f)
-                delay(67L)
-            }
-        }
+    val brush = remember(dark) {
+        if (dark) Brush.verticalGradient(listOf(Color(0xD8121F5E), Color(0x90211A42), Color.Transparent))
+        else Brush.verticalGradient(listOf(Color(0xD8A3C4FF), Color(0x90D6CFFF), Color.Transparent))
     }
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize(.25f).graphicsLayer {
-            compositingStrategy = CompositingStrategy.Offscreen
-            scaleX = 4f
-            scaleY = 4f
-            alpha = 1f - progress()
-        }) {
-            if (progress() >= 1f) return@Canvas
-            shader.setFloatUniform("viewport", size.width, size.height)
-            shader.setFloatUniform("phase", phase.value)
-            drawRect(brush)
-        }
-    }
+    Spacer(Modifier.fillMaxSize().graphicsLayer {
+        alpha = (1f - progress()).coerceIn(0f, 1f)
+    }.background(brush))
 }

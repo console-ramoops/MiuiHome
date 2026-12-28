@@ -37,8 +37,6 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.VerticalScrollBar
 import top.yukonga.miuix.kmp.basic.rememberScrollBarAdapter
-import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -83,9 +81,8 @@ internal fun SettingsScaffold(
     val extra = if (tablet && wideMargins) with(LocalDensity.current) {
         settingsExtraPadding(size.width.toDp(), size.height.toDp())
     } else 0.dp
-    val backdrop = rememberLayerBackdrop(backgroundColor = colors.surface)
     val onOverscroll: (Float) -> Unit = remember(scroll.state) { { scroll.state.overscrollOffset = it } }
-    CompositionLocalProvider(LocalPanelBackdrop provides backdrop) {
+    CompositionLocalProvider(LocalPanelBackdrop provides null) {
         Scaffold(
             bottomBar = bottomBar,
             topBar = {
@@ -95,8 +92,8 @@ internal fun SettingsScaffold(
                         translationY = if (expandable) 12.dp.toPx() * (1f - scroll.state.collapsedFraction) else 0f
                     },
                     expandable = expandable,
-                    backdrop = backdrop,
-                    progressiveBlur = true,
+                    backdrop = null,
+                    progressiveBlur = false,
                     scrollBehavior = scroll,
                     navigationIcon = {
                         if (showBack) GlassIconButton(onClick = back, modifier = Modifier.graphicsLayer {
@@ -125,7 +122,7 @@ internal fun SettingsScaffold(
                 },
                 bottom = inner.calculateBottomPadding() + if (buttons) 40.dp else 14.dp,
             )
-            Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
+            Box(Modifier.fillMaxSize()) {
                 LazyColumn(
                     state = list,
                     modifier = Modifier.fillMaxSize().overScrollVertical(onOffsetChanged = onOverscroll)
