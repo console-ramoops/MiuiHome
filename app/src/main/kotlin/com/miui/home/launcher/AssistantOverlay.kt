@@ -31,7 +31,7 @@ internal class AssistantOverlay(launcher: Launcher) :
     override fun onInvoke(method: String?, extras: Bundle?) = launcher.assistantWidgets.invoke(method, extras)
 
     override fun onReady() {
-        send { invoke("pa_scroll_blur", null, Bundle().apply { putBoolean("scroll_blur", true) }) }
+        send { invoke("pa_scroll_blur", null, Bundle().apply { putBoolean("scroll_blur", false) }) }
     }
 
     override fun onProgress(progress: Float, finished: Boolean) {

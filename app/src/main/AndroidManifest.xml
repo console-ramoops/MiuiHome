@@ -37,13 +37,13 @@
         <uses-library android:name="com.miui.system" android:required="false" />
         <meta-data android:name="miui.screenOrientation" android:value="1.unspecified,2.portrait,3.unspecified" />
         <meta-data android:name="miui.supportFlipFullScreen" android:value="1" />
-        <meta-data android:name="supportPABlur" android:value="true" />
+        <meta-data android:name="supportPABlur" android:value="false" />
         <meta-data android:name="support_mixed_content_picker_version" android:value="1" />
         <meta-data android:name="miui.home.settings.simplified" android:value="true" />
         <meta-data android:name="synShortcut" android:value="true" />
-        <meta-data android:name="support_new_home_new_dynamic_effect" android:value="true" />
+        <meta-data android:name="support_new_home_new_dynamic_effect" android:value="false" />
         <meta-data android:name="supportStackWidget" android:value="true" />
-        <meta-data android:name="supportUsingFolderGlassStyleApi" android:value="true" />
+        <meta-data android:name="supportUsingFolderGlassStyleApi" android:value="false" />
         <meta-data android:name="auto_density" android:value="true" />
         <meta-data android:name="multiFingerGestureAdaptationGameToolbox" android:value="1" />
         <meta-data android:name="support_parse_folder2x2_9" android:value="true" />
