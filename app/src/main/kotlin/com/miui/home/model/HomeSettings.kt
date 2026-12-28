@@ -137,6 +137,7 @@ data class HomeState(
         return preferences[key] ?: when (key) {
             Preference.RECENTS -> "stack"
             Preference.DRAWER_SCROLL -> "letters"
+            Preference.SPEED -> "2"
             Preference.SCALE -> defaultScale.toString()
             Preference.DRAWER_ALPHA -> "1"
             else -> Preference.choices[key]?.first() ?: Preference.toggles[key]?.toString().orEmpty()
