@@ -9,14 +9,13 @@ import android.view.Choreographer
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
 import com.miui.home.ui.AppIcon
-import com.miui.home.ui.continuousPath
 import androidx.compose.ui.platform.LocalContext
 import com.miui.home.home
 import com.miui.home.launcher.WidgetSnapshot
@@ -373,9 +372,8 @@ class HomeMotion {
                                     (pose.height - image.height * scaleFactor) * .5f,
                                 )
                                 shader.setLocalMatrix(matrix)
-                                val mask = continuousPath(bounds, pose.radius)
                                 scale(this.size.width / pose.width, this.size.height / pose.height, Offset.Zero) {
-                                    clipPath(mask) { drawRect(brush, size = bounds) }
+                                    drawRoundRect(brush, size = bounds, cornerRadius = CornerRadius(pose.radius))
                                 }
                             }
                         }

@@ -28,9 +28,6 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.LayerOutsets
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -296,12 +293,10 @@ private fun ThemeSurface(
 internal fun Modifier.shortcutPress(ui: Interactions, item: Item): Modifier {
     val pressed by remember(ui, item.id) { derivedStateOf { ui.pressedId == item.id } }
     val amount = animateFloatAsState(if (pressed) .90f else 1f, spring(.86f, 760f), label = "Shortcut press")
-    val mask = remember { ColorFilter.tint(Color(0x2E000000), BlendMode.SrcAtop) }
     return graphicsLayer {
         scaleX = amount.value
         scaleY = scaleX
-        if (pressed) outsets = LayerOutsets(8.dp)
-        colorFilter = if (pressed) mask else null
+        alpha = if (pressed) .78f else 1f
     }.clickable(interactionSource = null, indication = null) { ui.open(item) }
 }
 

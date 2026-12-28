@@ -19,17 +19,13 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -193,13 +189,7 @@ internal fun DrawerFilters(
     }
 }
 
-internal fun Modifier.revealFrom(point: Offset, fraction: () -> Float): Modifier = drawWithContent {
-    val amount = fraction()
-    if (amount >= 1f) {
-        drawContent()
-    } else if (amount > 0f) {
-        val radius = hypot(max(point.x, size.width - point.x), max(point.y, size.height - point.y)) * amount
-        val shape = Path().apply { addOval(Rect(point, radius)) }
-        clipPath(shape) { this@drawWithContent.drawContent() }
-    }
+@Suppress("UNUSED_PARAMETER")
+internal fun Modifier.revealFrom(point: Offset, fraction: () -> Float): Modifier = graphicsLayer {
+    alpha = fraction().coerceIn(0f, 1f)
 }
