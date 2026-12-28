@@ -5,23 +5,18 @@ import android.graphics.Paint
 import android.graphics.RectF
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.asAndroidPath
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.DrawStyle
 import androidx.compose.ui.graphics.drawscope.Fill
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -70,24 +65,8 @@ internal fun workspaceRadius(
     return minOf(side * .5f, radius * unit)
 }
 
-/** Cut the edge once at display resolution. A hardware clip on the blur
- * texture itself quantizes the silhouette at the blur's sampling resolution. */
-internal fun Modifier.smoothMask(shape: Shape) = graphicsLayer {
-    compositingStrategy = CompositingStrategy.Offscreen
-}.drawWithCache {
-    val edge = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
-    val outside = Path().apply {
-        fillType = PathFillType.EvenOdd
-        addRect(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height))
-        addPath(edge)
-    }
-    onDrawWithContent {
-        drawContent()
-        // The original filter fades over the outer two physical pixels.
-        drawPath(edge, Color.Black, alpha = .5f, style = Stroke(2.5f), blendMode = BlendMode.DstOut)
-        drawPath(outside, Color.Black, blendMode = BlendMode.DstOut)
-    }
-}
+/** Clip directly now that low-resolution blur layers are disabled. */
+internal fun Modifier.smoothMask(shape: Shape): Modifier = clip(shape)
 
 /** Preview canvases are already scaled into their own coordinate system. */
 internal fun continuousPath(size: Size, radius: Float): Path {

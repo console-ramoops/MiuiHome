@@ -7,22 +7,16 @@ import androidx.activity.enableEdgeToEdge
 import android.app.WallpaperColors
 import android.app.WallpaperManager
 import android.content.Context
-import android.graphics.RenderEffect
-import android.graphics.Shader
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,38 +24,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import kotlin.math.roundToInt
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
-import com.miui.home.home
-import com.miui.home.widget.WidgetMaterial
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.asComposeRenderEffect
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.getSystemService
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyant.shapes.RoundedRectangle
-import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.blur.Backdrop
+import com.miui.home.home
+import com.miui.home.widget.WidgetMaterial
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
-import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
-import top.yukonga.miuix.kmp.glass.glassPanel
-import top.yukonga.miuix.kmp.material.GlassColorBlendMode
-import top.yukonga.miuix.kmp.material.GlassColorLayer
 import top.yukonga.miuix.kmp.material.GlassEdge
-import top.yukonga.miuix.kmp.material.GlassEdgeStrokes
-import top.yukonga.miuix.kmp.material.GlassMaterial
-import top.yukonga.miuix.kmp.material.GlassMaterials
-import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.material.GlassStyle
 import top.yukonga.miuix.kmp.material.GlassStyles
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -69,7 +45,7 @@ import top.yukonga.miuix.kmp.theme.darkColorScheme
 import top.yukonga.miuix.kmp.theme.lightColorScheme
 
 internal val LocalGlassBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
-internal val LocalWorkspaceMaterial = staticCompositionLocalOf { WidgetMaterial.Glass }
+internal val LocalWorkspaceMaterial = staticCompositionLocalOf { WidgetMaterial.Off }
 internal val LocalPanelBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
 val LocalHomeInk = staticCompositionLocalOf { Color.White }
 
@@ -105,37 +81,12 @@ fun HomeTheme(wallpaper: Boolean = true, content: @Composable () -> Unit) {
     MiuixTheme(colors = palette) {
         CompositionLocalProvider(LocalHomeInk provides if (darkText) Color.Black else Color.White) {
             if (wallpaper) {
-                val material by context.home.widgetMaterials.material.collectAsStateWithLifecycle()
-                val image = wallpaperImage()
-                val sampled = if (image == null) null else rememberLayerBackdrop { drawWallpaper(image) }
-                val panel = rememberLayerBackdrop { if (image != null) drawWallpaper(image) }
-                CompositionLocalProvider(LocalPanelBackdrop provides panel, LocalGlassBackdrop provides sampled,
-                    LocalWorkspaceMaterial provides material) {
-                    Scaffold(containerColor = Color.Transparent, contentWindowInsets = WindowInsets(0, 0, 0, 0)) {
-                        if (sampled != null && image != null) {
-                            Spacer(Modifier.fillMaxSize().layerBackdrop(sampled))
-                            // Remote transitions can reparent the wallpaper a frame before the task.
-                            // Keep the same sample behind Home through the compositor handoff.
-                            val motion = context.home.transitions.motion
-                            val wallpaperMotion = context.home.wallpaperMotion
-                            val overview = context.home.overviewMotion
-                            val cover by remember(motion, wallpaperMotion, overview) {
-                                derivedStateOf {
-                                    motion.animating || overview.inline || overview.homePull > 0f || wallpaperMotion.needsCover
-                                }
-                            }
-                            val coverage by animateFloatAsState(if (cover) 1f else 0f,
-                                if (cover) snap() else tween(100, 70))
-                            Spacer(Modifier.fillMaxSize().graphicsLayer {
-                                // Blur can consume the first frame before the animation
-                                // coroutine starts. Its wallpaper must already be opaque.
-                                alpha = if (cover) 1f else coverage
-                                scaleX = if (alpha > 0f) wallpaperMotion.scale else 1f
-                                scaleY = scaleX
-                            }.drawBehind { drawWallpaper(image) })
-                        }
-                        Box(Modifier.fillMaxSize().layerBackdrop(panel)) { content() }
-                    }
+                CompositionLocalProvider(
+                    LocalPanelBackdrop provides null,
+                    LocalGlassBackdrop provides null,
+                    LocalWorkspaceMaterial provides WidgetMaterial.Off,
+                ) {
+                    content()
                 }
             } else content()
         }
@@ -225,20 +176,6 @@ internal val recentsGlass = editButtonGlass.run {
 }
 
 @Composable
-private fun wallpaperBackdrop(): Backdrop? {
-    val source = LocalGlassBackdrop.current
-    val motion = LocalContext.current.home.transitions.motion
-    // A workspace transition moves the glass and its sample together.
-    return remember(source, motion) {
-        source?.let {
-            object : Backdrop by it {
-                override val isCoordinatesDependent get() = !motion.animating
-            }
-        }
-    }
-}
-
-@Composable
 internal fun WorkspaceGlass(
     modifier: Modifier,
     radius: Dp,
@@ -249,42 +186,15 @@ internal fun WorkspaceGlass(
     compactFolder: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val material = LocalWorkspaceMaterial.current
-    if (!material.enabled) {
-        val tint = when (classic) {
-            ClassicBlur.Indicator -> if (dark) Color(0x991A1A1A) else Color(0x99EEEEEE)
-            else -> when {
-                dark -> Color(0x80161616)
-                compactFolder -> Color(0x80FFFFFF)
-                else -> Color(0x80F3F3F3)
-            }
+    val tint = when (classic) {
+        ClassicBlur.Indicator -> if (dark) Color(0xB31A1A1A) else Color(0xB3EEEEEE)
+        else -> when {
+            dark -> Color(0xA6161616)
+            compactFolder -> Color(0xA6FFFFFF)
+            else -> Color(0xA6F3F3F3)
         }
-        Box(modifier.background(tint, shape), content = content)
-        return
     }
-    if (!material.glass) {
-        Box(modifier) {
-            ClassicBlurLayer(Modifier.matchParentSize().smoothMask(shape), radius, classic, dark) {
-                Glass(Modifier.matchParentSize(), radius, shape, opacity = .24f, light = !dark, blur = classic.blur) {}
-            }
-            content()
-        }
-        return
-    }
-    val backdrop = wallpaperBackdrop()
-    val silhouette = remember(radius) { GlassShape(radius) }
-    Box(modifier) {
-        WorkspaceGlassLayer(Modifier.matchParentSize().smoothMask(shape), radius, token) {
-            if (backdrop == null) {
-                Glass(Modifier.matchParentSize(), radius, shape, opacity = .27f, blur = 12.dp) {}
-            } else {
-                Spacer(Modifier.matchParentSize().glassPanel(
-                    backdrop = backdrop, shape = silhouette, style = token, shadow = null,
-                ))
-            }
-        }
-        content()
-    }
+    Box(modifier.background(tint, shape), content = content)
 }
 
 @Composable
@@ -297,48 +207,16 @@ fun Glass(
     blur: Dp = 0.dp,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val backdrop = wallpaperBackdrop()
-    val glassShape = remember(radius) { GlassShape(radius) }
     val popup = opacity > .5f
     val color = if (light) Color.White else Color(0xFF22232A)
-    val material = remember(light, blur, opacity) {
-        if (popup) GlassMaterials.popupViewGlass(!light)
-        else GlassMaterial(
-            blurRadius = if (blur > 0.dp) blur else 20.dp,
-            first = GlassColorLayer(color.copy(alpha = opacity * if (light) .7f else 1.1f), GlassColorBlendMode.SrcOver),
-        )
-    }
-    val stroke = if (light) GlassEdgeStrokes.MiddleLight else GlassEdgeStrokes.MiddleDark
-    val style = if (radius >= 36.dp) GlassStyles.CommonLargeRegular else GlassStyles.CommonSmallRegular
-    Box(modifier.clip(shape).glassPanel(
-        backdrop = backdrop,
-        shape = glassShape,
-        style = style,
-        material = material,
-        stroke = stroke,
-        shadow = null,
-        shading = !popup,
-        fallback = Modifier.clip(shape),
-    )) {
-        if (backdrop == null) {
-            if (blur > 0.dp) WallpaperBlurLayer(blur, radius, Modifier.matchParentSize())
-            Spacer(Modifier.matchParentSize().background(color.copy(alpha = opacity)))
-        }
-        content()
-    }
+    val effectiveAlpha = if (popup) opacity.coerceAtLeast(.92f) else opacity.coerceAtLeast(.32f)
+    Box(modifier.clip(shape).background(color.copy(alpha = effectiveAlpha), shape), content = content)
 }
 
-private val effects = android.util.LruCache<Int, androidx.compose.ui.graphics.RenderEffect>(48)
-
-private fun blurEffect(radius: Int) = effects[radius] ?:
-    RenderEffect.createBlurEffect(radius.toFloat(), radius.toFloat(), Shader.TileMode.CLAMP)
-        .asComposeRenderEffect().also { effects.put(radius, it) }
-
+@Suppress("UNUSED_PARAMETER")
 internal fun androidx.compose.ui.graphics.GraphicsLayerScope.setHomeBlur(radiusDp: Float) {
-    val radius = (radiusDp * density).roundToInt()
-    renderEffect = if (radius < 1) null else blurEffect(radius)
+    renderEffect = null
 }
 
-fun Modifier.homeBlur(radius: Dp): Modifier = if (radius <= 0.dp) this else graphicsLayer {
-    setHomeBlur(radius.value)
-}
+@Suppress("UNUSED_PARAMETER")
+fun Modifier.homeBlur(radius: Dp): Modifier = this

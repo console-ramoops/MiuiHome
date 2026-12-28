@@ -1,11 +1,8 @@
 package com.miui.home.ui
 
 import android.app.WallpaperManager
-import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.drawable.Drawable
-import android.view.View
-import android.view.WindowManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -13,111 +10,32 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.layer.drawLayer
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
-import com.miui.home.BuildConfig
 import kotlin.math.roundToInt
 
-/** The system compositor samples the current wallpaper, including live wallpapers. */
-private class WallpaperBlur(context: Context) : View(context) {
-    private var layer: Drawable? = null
-    private var setRadius: java.lang.reflect.Method? = null
-    private var setCorner: java.lang.reflect.Method? = null
-    private var radius = 0
-    private var corner = 0f
-
-    override fun onAttachedToWindow() {
-        super.onAttachedToWindow()
-        if (!context.getSystemService(WindowManager::class.java).isCrossWindowBlurEnabled) return
-        layer = runCatching {
-            val root = View::class.java.getMethod("getViewRootImpl").invoke(this)
-            val drawable = root.javaClass.getMethod("createBackgroundBlurDrawable").invoke(root) as Drawable
-            setRadius = drawable.javaClass.getMethod("setBlurRadius", Integer.TYPE)
-            setCorner = drawable.javaClass.getMethod("setCornerRadius", Float::class.javaPrimitiveType)
-            drawable
-        }.getOrNull()
-        background = layer
-        updateLayer()
-    }
-
-    fun configure(blur: Int, corner: Float) {
-        if (radius == blur && this.corner == corner) return
-        radius = blur
-        this.corner = corner
-        updateLayer()
-    }
-
-    private fun updateLayer() {
-        val drawable = layer ?: return
-        runCatching {
-            setCorner?.invoke(drawable, corner)
-            setRadius?.invoke(drawable, radius)
-        }.onFailure { background = null }
-    }
-
-    override fun onDetachedFromWindow() {
-        background = null
-        layer = null
-        super.onDetachedFromWindow()
-    }
-}
+@Composable
+@Suppress("UNUSED_PARAMETER")
+fun WallpaperBlurLayer(blur: Dp, corner: Dp, modifier: Modifier) = Unit
 
 @Composable
-fun WallpaperBlurLayer(blur: Dp, corner: Dp, modifier: Modifier) {
-    WallpaperBlurLayer(corner, modifier) { blur.value }
-}
+@Suppress("UNUSED_PARAMETER")
+fun WallpaperBlurLayer(corner: Dp, modifier: Modifier, radiusDp: () -> Float) = Unit
 
 @Composable
-fun WallpaperBlurLayer(corner: Dp, modifier: Modifier, radiusDp: () -> Float) {
-    if (BuildConfig.FLAVOR != "system") return
-    val density = LocalDensity.current.density
-    AndroidView(factory = ::WallpaperBlur, modifier = modifier, update = {
-        it.configure((radiusDp() * density).roundToInt(), corner.value * density)
-    })
-}
+@Suppress("UNUSED_PARAMETER")
+internal fun WallpaperSample(source: LayerBackdrop, radiusDp: () -> Float, underlay: () -> Boolean, zoom: () -> Float) = Unit
 
-/** Keep static-wallpaper blur inside the same frame as the icons. */
-@Composable
-internal fun WallpaperSample(source: LayerBackdrop, radiusDp: () -> Float, underlay: () -> Boolean, zoom: () -> Float) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Spacer(Modifier.fillMaxSize(.25f).graphicsLayer {
-            val radius = radiusDp()
-            alpha = if (underlay()) 1f else (radius / 4f).coerceIn(0f, 1f)
-            scaleX = if (alpha > 0f) 4f * zoom() else 1f
-            scaleY = scaleX
-            setHomeBlur(radius * .25f)
-        }.drawBehind {
-            val layer = source.graphicsLayer
-            if (!layer.isReleased && layer.size.width != 0 && layer.size.height != 0) {
-                scale(size.width / layer.size.width, size.height / layer.size.height, Offset.Zero) {
-                    drawLayer(layer)
-                }
-            }
-        })
-    }
-}
-
-/** A bounded sample for refraction. Live wallpapers stay on the compositor path. */
+/** A bounded low-memory sample for settings previews. */
 @Composable
 internal fun wallpaperImage(): ImageBitmap? {
     val context = LocalContext.current
@@ -138,7 +56,7 @@ internal fun wallpaperImage(): ImageBitmap? {
                     android.content.pm.PackageManager.PERMISSION_GRANTED &&
                     context.checkSelfPermission("android.permission.READ_WALLPAPER_INTERNAL") !=
                     android.content.pm.PackageManager.PERMISSION_GRANTED) return@runCatching null
-                // Standalone has neither system permission and uses the live backdrop above.
+                // Standalone has neither system permission and renders without wallpaper reads.
                 @android.annotation.SuppressLint("MissingPermission")
                 val wallpaper = manager.getWallpaperFile(WallpaperManager.FLAG_SYSTEM)
                 wallpaper?.use { file ->
@@ -146,8 +64,9 @@ internal fun wallpaperImage(): ImageBitmap? {
                     BitmapFactory.decodeFileDescriptor(file.fileDescriptor, null, options)
                     if (options.outHeight < 1 || options.outWidth < 1) return@use null
                     options.inJustDecodeBounds = false
+                    options.inPreferredConfig = Bitmap.Config.RGB_565
                     options.inSampleSize = 1
-                    while (maxOf(options.outHeight, options.outWidth) / options.inSampleSize > 1792) {
+                    while (maxOf(options.outHeight, options.outWidth) / options.inSampleSize > 720) {
                         options.inSampleSize *= 2
                     }
                     BitmapFactory.decodeFileDescriptor(file.fileDescriptor, null, options)?.asImageBitmap()
