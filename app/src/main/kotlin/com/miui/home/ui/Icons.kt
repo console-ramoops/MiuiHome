@@ -2,8 +2,9 @@ package com.miui.home.ui
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.RuntimeShader
-import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateRectAsState
@@ -276,7 +277,7 @@ fun AppIcon(
             artwork != null && !artwork.masked -> Image(
                 artwork.image.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.FillBounds,
             )
-            image != null -> IconImage(image, corner, Modifier.fillMaxSize(), item != null && LocalWorkspaceMaterial.current.glass)
+            image != null -> IconImage(image, corner, Modifier.fillMaxSize(), bloom = false)
             else -> Box(
                 Modifier.fillMaxSize().background(Color.White.copy(alpha = .42f), shape),
                 contentAlignment = Alignment.Center
@@ -290,12 +291,22 @@ fun AppIcon(
         }
         if (progress != null && progress in 0..99) {
             val displayed by animateFloatAsState(progress / 100f, tween(550, easing = LinearEasing), label = "Installation progress")
-            val shader = remember { RuntimeShader(DOWNLOAD_PROGRESS) }
-            val overlay = remember(shader) { ShaderBrush(shader) }
             Canvas(Modifier.fillMaxSize().clip(shape)) {
-                shader.setFloatUniform("size", this.size.width, this.size.height)
-                shader.setFloatUniform("progress", displayed)
-                drawRect(overlay)
+                val minSide = this.size.minDimension
+                val center = Offset(this.size.width * .5f, this.size.height * .5f)
+                val pieRadius = minSide * .295f
+                val ringRadius = minSide * .32f
+                val stroke = minSide * .024f
+                drawRect(Color(0x70000000))
+                drawCircle(Color.White, radius = ringRadius, center = center, style = Stroke(stroke))
+                drawArc(
+                    color = Color.White,
+                    startAngle = -90f,
+                    sweepAngle = displayed.coerceIn(0f, 1f) * 360f,
+                    useCenter = true,
+                    topLeft = Offset(center.x - pieRadius, center.y - pieRadius),
+                    size = Size(pieRadius * 2f, pieRadius * 2f),
+                )
             }
         }
         if (badge > 0) {
@@ -315,23 +326,6 @@ fun AppIcon(
         }
     }
 }
-
-private const val DOWNLOAD_PROGRESS = """
-uniform float2 size;
-uniform float progress;
-
-half4 main(float2 pos) {
-    float2 p = (pos - size * 0.5) / min(size.x, size.y);
-    float distance = length(p);
-    float angle = fract(atan(p.x, -p.y) / 6.2831853 + 1.0);
-    float edge = 1.2 / size.x;
-    float circle = 1.0 - smoothstep(.295 - edge, .295 + edge, abs(distance));
-    float ring = 1.0 - smoothstep(.012, .012 + edge, abs(distance - .32));
-    float pie = circle * (1.0 - smoothstep(progress - edge, progress + edge, angle));
-    float coverage = max(pie, ring);
-    return half4(half3(coverage), .44 + .56 * coverage);
-}
-"""
 
 // ShortCutCommonMixin.updateIconMsgAnim drives the painter's center scale.
 private val messageEasing = Easing { (.5 - .5 * kotlin.math.cos(kotlin.math.PI * it)).toFloat() }

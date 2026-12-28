@@ -8,10 +8,8 @@ import android.content.Intent
 import android.content.res.Resources
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import android.graphics.Canvas
 import android.graphics.Rect
 import android.graphics.RectF
-import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.SystemClock
 import android.util.Log
@@ -59,7 +57,6 @@ import com.miui.home.ui.Illustration
 import com.miui.home.ui.isClock
 import com.miui.home.ui.LocalHomeInk
 import com.miui.home.ui.LocalWorkspaceMaterial
-import com.miui.home.ui.widgetBloom
 import java.lang.reflect.Proxy
 import com.miui.home.ui.workspaceRadius
 import dalvik.system.DelegateLastClassLoader
@@ -179,63 +176,16 @@ internal class SystemMaml private constructor(
         private val config = holder.type.getDeclaredField("blurConfig").apply { isAccessible = true }
         private val pass = config.type.getDeclaredField("passWindowBlurEnabled").apply { isAccessible = true }
         private val setPass = View::class.java.getMethod("setPassWindowBlurEnabled", Boolean::class.javaPrimitiveType)
-        private val material = View::class.java.getDeclaredField("mMaterialType").apply { isAccessible = true }
-
-        private fun bindBloom(token: Any, view: View, radius: Float) {
+        private fun bindBloom(token: Any, view: View) {
             val config = holder.type.getDeclaredField("bloomStrokeConfig").apply { isAccessible = true }
                 .get(token) ?: return
             fun field(name: String) = config.javaClass.getDeclaredField(name).apply { isAccessible = true }
-            val single = field("isSingleBloomStroke")
-            if (!single.getBoolean(config) || field("uIsIconExp").get(config) != null) return
-            val parameters = field("glassBloomParams")
-            val disabled = field("disableBloomStroke")
-            val enabled = holder.type.getDeclaredField("enableMaterial").apply { isAccessible = true }
-            val notifier = holder.type.getDeclaredField("hyperMaterialNotifier").apply { isAccessible = true }
-            val model = notifier.type.getMethod("getHyperMaterialModel")
-            val available = model.returnType.getMethod("isEnableHyperMaterialGlassBloomStroke")
-            val update = config.javaClass.getMethod("requestUpdate")
-
-            // Keep the engine's expression evaluator. Its View renderer applies a
-            // color power to the whole layer, while the launcher uses a light mask.
-            single.setBoolean(config, false)
-            view.foreground = object : ColorDrawable() {
-                private var previous: FloatArray? = null
-                private var width = 0
-                private var height = 0
-                private var fallback = false
-
-                override fun draw(canvas: Canvas) {
-                    if (fallback || !canvas.isHardwareAccelerated) return
-                    try {
-                        val light = parameters.get(config) as? FloatArray ?: return
-                        val current = notifier.get(token)?.let { model.invoke(it) }
-                        val shown = current != null && available.invoke(current) == 1 && enabled.getBoolean(token) &&
-                            !disabled.getBoolean(config) && light.size == 12 && light[0] > 0f && light[1] > 0f
-                        if (!shown) {
-                            if (previous != null) view.setRenderEffect(null)
-                            previous = null
-                            return
-                        }
-                        if (light.contentEquals(previous) && width == view.width && height == view.height) return
-                        width = view.width
-                        height = view.height
-                        val values = light.copyOf()
-                        view.setRenderEffect(widgetBloom(width, height, radius, values))
-                        previous = values
-                    } catch (error: Exception) {
-                        fallback = true
-                        view.setRenderEffect(null)
-                        runCatching {
-                            single.setBoolean(config, true)
-                            update.invoke(config)
-                        }.onFailure { Log.w(TAG, "Cannot restore MAML bloom", it) }
-                        view.invalidate()
-                        Log.w(TAG, "Falling back to MAML lighting", error)
-                    }
-                }
-            }
+            field("isSingleBloomStroke").setBoolean(config, false)
+            field("disableBloomStroke").setBoolean(config, true)
+            view.setRenderEffect(null)
         }
 
+        @Suppress("UNUSED_PARAMETER")
         fun bind(root: Any, radius: Float) {
             val layers = elements.invoke(root) as? Map<*, *> ?: return
             for (ref in layers.values) {
@@ -243,28 +193,17 @@ internal class SystemMaml private constructor(
                 if (!layerClass.isInstance(layer)) continue
                 val token = holder.get(layer) ?: continue
                 val view = getView.invoke(layer) as? View ?: continue
-                if (view.foreground != null) continue
                 if (hasGlass.invoke(token) != true) {
-                    runCatching { bindBloom(token, view, radius) }
-                        .onFailure { Log.d(TAG, "Using native MAML light", it) }
+                    runCatching { bindBloom(token, view) }
+                        .onFailure { Log.d(TAG, "Cannot disable MAML bloom", it) }
                     continue
                 }
                 if (ownsBlur.getBoolean(token)) continue
                 val passWindow = config.get(token)?.let { pass.getBoolean(it) } == true
-                view.foreground = object : ColorDrawable() {
-                    private var active = false
-
-                    override fun draw(canvas: Canvas) {
-                        val glass = material.getInt(view) == 1
-                        if (active == glass) return
-                        active = glass
-                        runCatching {
-                            if (passWindow) setPass.invoke(view, glass)
-                            toggle.invoke(layer, glass)
-                            if (BuildConfig.DEBUG) Log.d(TAG, "Material active=$glass pass=$passWindow")
-                        }.onFailure { Log.w(TAG, "Cannot update layer blur", it) }
-                    }
-                }
+                runCatching {
+                    if (passWindow) setPass.invoke(view, false)
+                    toggle.invoke(layer, false)
+                }.onFailure { Log.w(TAG, "Cannot disable layer blur", it) }
             }
         }
     }
