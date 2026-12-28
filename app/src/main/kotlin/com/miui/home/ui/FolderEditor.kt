@@ -219,7 +219,7 @@ internal fun FolderEditor(
         }
     } else {
         GlassBottomSheet(
-            show = visible, backdrop = null, progressiveBlur = true, enableWindowDim = false,
+            show = visible, backdrop = null, progressiveBlur = false, enableWindowDim = false,
             cornerRadius = (36f * density.density / viewport.density).dp,
             containerColor = colors.background.copy(alpha = .91f),
             insideMargin = DpSize(0.dp, 0.dp), scrollOffset = { scroll.value.toFloat() },
