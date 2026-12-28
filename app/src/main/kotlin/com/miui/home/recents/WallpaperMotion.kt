@@ -77,7 +77,6 @@ class WallpaperMotion(private val app: HomeApplication) {
         if (BuildConfig.FLAVOR != "system" || window == token) return
         detach()
         token = window
-        startFrames()
         app.contentResolver.registerContentObserver(Settings.Secure.getUriFor(SCROLL), false, observer)
         observer.onChange(false)
         updates = app.scope.launch(thread) {
@@ -85,13 +84,6 @@ class WallpaperMotion(private val app: HomeApplication) {
             state.collect { frame ->
                 val previous = last
                 runCatching {
-                    if (frame.zoom != previous?.zoom) {
-                        val setter = zoomMethod
-                        if (setter != null) {
-                            setter.invoke(manager, window, frame.zoom)
-                            zoomApplied = true
-                        }
-                    }
                     if (frame.scroll && (previous?.scroll != true || frame.x != previous.x || frame.step != previous.step)) {
                         manager.setWallpaperOffsetSteps(frame.step, 0f)
                         manager.setWallpaperOffsets(window, frame.x, 0f)
@@ -122,17 +114,13 @@ class WallpaperMotion(private val app: HomeApplication) {
         state.update { it.copy(step = step, x = (position * step).coerceIn(0f, 1f)) }
     }
 
+    @Suppress("UNUSED_PARAMETER")
     fun animateTo(target: Float, following: Boolean = false) {
-        spring.aim(target, following)
-        startFrames()
+        scale = 1f
+        moving = false
     }
 
-    private fun startFrames() {
-        if (moving || token == null || spring.settled) return
-        moving = true
-        frameTime = System.nanoTime()
-        choreographer.postFrameCallback(tick)
-    }
+    private fun startFrames() = Unit
 
     companion object {
         private const val SCROLL = "pref_key_wallpaper_screen_scrolled_span"

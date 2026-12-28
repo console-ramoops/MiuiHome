@@ -8,7 +8,6 @@ import kotlin.math.E
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
-import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /** The camera fits the entire visible page, including the dock, in one depth range. */
@@ -83,8 +82,6 @@ internal class UnlockProjection(
             scaleX *= scale
             scaleY *= scale
             alpha *= opacity
-            val radius = ((1f - opacity) * (10f * density).roundToInt()).toInt() / 3 * 3
-            if (radius > 0) setHomeBlur(radius / density)
         }
     }
 }

@@ -36,11 +36,11 @@ internal class FolderMotion {
         }
     }
 
-    private val returning = SpringMotion(1.0, .28)
-    private val grid = Array(11) { Track(SpringMotion(1.0, .28 + it * .02), returning) }
-    private val blur = Track(SpringMotion(1.0, .40), SpringMotion(1.0, .40))
-    private val glass = Track(SpringMotion(1.0, .32), returning)
-    private val tracks = grid.toList() + blur + glass
+    private val returning = SpringMotion(1.0, .18)
+    private val shared = Track(SpringMotion(1.0, .20), returning)
+    private val blur = shared
+    private val glass = shared
+    private val tracks = listOf(shared)
     private var elapsed by mutableFloatStateOf(0f)
     private var open by mutableStateOf(false)
     private var playback = 0
@@ -55,20 +55,21 @@ internal class FolderMotion {
 
     val backdrop get() = blur.value
     val plate get() = glass.value
-    val titlePosition get() = grid[0].value
+    val titlePosition get() = shared.value
     val plateAlpha get() = when {
         open -> plateStart * (1f - sineOut(elapsed / .08f))
         plateDistance > .001f -> 1f - (1f - plateStart) * (plate / plateDistance).coerceIn(0f, 1f)
         else -> 1f - plate
     }
-    val titleAlpha get() = if (open) reveal(titleStart, ((elapsed - .05f) / .2f).coerceIn(0f, 1f))
+    val titleAlpha get() = if (open) reveal(titleStart, ((elapsed - .03f) / .14f).coerceIn(0f, 1f))
         else titleStart * (1f - sineOut(elapsed / .05f))
-    val labelAlpha get() = if (open) reveal(labelStart, sineOut(elapsed / .15f))
-        else labelStart * (1f - sineOut(elapsed / .10f))
-    val artworkMix get() = if (open) reveal(previewStart, sineOut(elapsed / .10f))
-        else previewStart * (1f - sineOut(elapsed / .065f))
+    val labelAlpha get() = if (open) reveal(labelStart, sineOut(elapsed / .12f))
+        else labelStart * (1f - sineOut(elapsed / .08f))
+    val artworkMix get() = if (open) reveal(previewStart, sineOut(elapsed / .08f))
+        else previewStart * (1f - sineOut(elapsed / .06f))
 
-    fun position(row: Int, column: Int) = grid[(row + column).coerceAtMost(grid.lastIndex)].value
+    @Suppress("UNUSED_PARAMETER")
+    fun position(row: Int, column: Int) = shared.value
 
     fun extraAlpha(index: Int, column: Int): Float {
         val phase = (index + column).coerceIn(0, extraStart.lastIndex)
@@ -76,8 +77,8 @@ internal class FolderMotion {
     }
 
     private fun extraAlpha(phase: Int): Float {
-        if (!open) return extraStart[phase] * (1f - sineOut(elapsed / .10f))
-        val t = ((elapsed - phase * .005f) / .15f).coerceIn(0f, 1f)
+        if (!open) return extraStart[phase] * (1f - sineOut(elapsed / .08f))
+        val t = (elapsed / .12f).coerceIn(0f, 1f)
         return reveal(extraStart[phase], 1f - cos(t * PI / 2).toFloat())
     }
 
@@ -131,7 +132,7 @@ internal class FolderMotion {
         // Start at the interruption and sample the grid at each app render
         // deadline. The window and grid share the later compositor pass.
         if (requestedAt != null) step((last - requestedAt) / 1_000_000_000f / speed)
-        val duration = if (expand) .625f else .425f
+        val duration = if (expand) .26f else .19f
         while (elapsed < duration) {
             val timestamp = if (requestedAt == null) withFrameNanos { it } else nextRenderDeadline()
             val frame = maxOf(last, timestamp)

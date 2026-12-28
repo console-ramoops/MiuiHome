@@ -3,7 +3,6 @@ package com.miui.home.launcher
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
-import android.app.ActivityManager
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -44,8 +43,7 @@ internal class UserPresentAnimation(private val launcher: Launcher) : DisplayMan
     private val displayManager = launcher.getSystemService(DisplayManager::class.java)!!
     private val keyguard = launcher.getSystemService(KeyguardManager::class.java)!!
     private val power = launcher.getSystemService(PowerManager::class.java)!!
-    private val reduced = launcher.getSystemService(ActivityManager::class.java)!!.isLowRamDevice ||
-        runCatching { Class.forName("miui.os.Build").getField("IS_MIUI_LITE_VERSION").getBoolean(null) }.getOrDefault(false)
+    private val reduced = true
     private var state = State.IDLE
     private var geometry: Geometry? = null
     private var page = -1L
