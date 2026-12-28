@@ -141,7 +141,7 @@ class TaskRepository(private val context: Context) {
     // ROM snapshots can otherwise evict each other during a single horizontal drag.
     // WindowManager owns the shared hardware buffers. Bound the references by
     // byte size, since full-resolution tasks vary across displays and folds.
-    private val snapshots = object : LruCache<Int, TaskPreview>(64 * 1024) {
+    private val snapshots = object : LruCache<Int, TaskPreview>(16 * 1024) {
         override fun sizeOf(key: Int, value: TaskPreview) = (value.bitmap.allocationByteCount / 1024).coerceAtLeast(1)
     }
     private val snapshotRotation by lazy {
@@ -269,7 +269,7 @@ class TaskRepository(private val context: Context) {
             val bounds = Rect()
             for ((pane, _) in panes) bounds.union(pane.bounds)
             if (bounds.isEmpty) return@withContext null
-            val scale = sqrt(1_450_000.0 / bounds.width() / bounds.height()).coerceAtMost(1.0).toFloat()
+            val scale = sqrt(480_000.0 / bounds.width() / bounds.height()).coerceAtMost(1.0).toFloat()
             val width = (bounds.width() * scale).roundToInt().coerceAtLeast(1)
             val height = (bounds.height() * scale).roundToInt().coerceAtLeast(1)
             val scene = Picture()

@@ -158,11 +158,11 @@ class AppCatalog(private val context: Context) {
         component in excluded || component.className == "android.app.AppDetailsActivity"
     private val launcher = context.getSystemService<LauncherApps>()!!
     private val users = context.getSystemService<UserManager>()!!
-    private val icons = object : LruCache<String, Bitmap>(16 * 1024 * 1024) {
+    private val icons = object : LruCache<String, Bitmap>(6 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
     }
     private val iconDispatcher = Dispatchers.IO.limitedParallelism(2)
-    private val colors = LruCache<AppKey, Int>(1024)
+    private val colors = LruCache<AppKey, Int>(512)
     internal var iconBackground by mutableIntStateOf(0)
         private set
 
@@ -231,6 +231,15 @@ class AppCatalog(private val context: Context) {
     fun invalidate() {
         icons.evictAll()
         colors.evictAll()
+    }
+
+    internal fun trimMemory(keepFraction: Float) {
+        if (keepFraction <= 0f) {
+            icons.evictAll()
+            colors.evictAll()
+        } else {
+            icons.trimToSize((icons.maxSize() * keepFraction).toInt())
+        }
     }
 
     suspend fun colorIndex(entry: AppEntry, now: LocalDateTime): Int {
@@ -327,7 +336,7 @@ class AppCatalog(private val context: Context) {
 }
 
 fun Drawable.toIconBitmap(): Bitmap {
-    val size = maxOf(intrinsicWidth, intrinsicHeight).coerceIn(144, 256)
+    val size = maxOf(intrinsicWidth, intrinsicHeight).coerceIn(96, 160)
     val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val original = copyBounds()
     setBounds(0, 0, size, size)
@@ -338,7 +347,7 @@ fun Drawable.toIconBitmap(): Bitmap {
 
 /** Match IconPalette's population buckets and its exception for dark icons with a colored glyph. */
 private fun paletteIndex(bitmap: Bitmap): Int {
-    val swatches = Palette.from(bitmap).clearFilters()
+    val swatches = Palette.from(bitmap).maximumColorCount(8).resizeBitmapArea(32 * 32).clearFilters()
         .addFilter { _, hsl -> hsl[2] > .05f && hsl[2] < .95f }.generate().swatches
     if (swatches.isEmpty()) return 6
     val colors = IntArray(7)

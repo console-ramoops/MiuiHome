@@ -168,7 +168,7 @@ internal object ThemeIcons {
         if (options.outWidth <= 0 || options.outHeight <= 0) return null
         options.inJustDecodeBounds = false
         options.inSampleSize = 1
-        while (maxOf(options.outWidth, options.outHeight) / options.inSampleSize > 1024) options.inSampleSize *= 2
+        while (maxOf(options.outWidth, options.outHeight) / options.inSampleSize > 512) options.inSampleSize *= 2
         val bitmap = BitmapFactory.decodeFile(image.path, options) ?: return null
         return LargeArtwork(bitmap, enableIconMask(File(resource, "transform_config.xml")))
     }

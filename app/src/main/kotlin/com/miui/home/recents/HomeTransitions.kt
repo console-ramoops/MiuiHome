@@ -52,12 +52,13 @@ class HomeTransitions(private val app: HomeApplication) {
     internal var locateWidget: ((WidgetSnapshot) -> IconTarget?)? = null
     internal var locatePair: ((List<Pair<String, Int>>) -> IconTarget?)? = null
     private class WidgetTask(val pkg: String, val user: Int, val source: WidgetSnapshot)
-    private val widgetTasks = object : android.util.LruCache<Int, WidgetTask>(8 * 1024 * 1024) {
+    private val widgetTasks = object : android.util.LruCache<Int, WidgetTask>(2 * 1024 * 1024) {
         override fun sizeOf(key: Int, value: WidgetTask): Int {
             val bounds = value.source.bounds
             return maxOf(bounds.width() * bounds.height() * 4, 128 * 1024)
         }
     }
+    internal fun trimMemory() = widgetTasks.evictAll()
     internal var onReturnKey: ((Int) -> Unit)? = null
     internal var scrollPixels = 0f
         private set

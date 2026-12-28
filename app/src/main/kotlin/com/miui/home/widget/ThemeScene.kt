@@ -679,7 +679,7 @@ internal class ThemeScene private constructor(
             "WidgetConfig", "ColorGroup", "MultiImageSelect", "item", "Language", "Config", "Variables",
             "Intent", "DropDown", "CustomEditLink"
         )
-        private const val MAX_RESOURCE = 8 * 1024 * 1024
+        private const val MAX_RESOURCE = 2 * 1024 * 1024
 
         private fun parse(bytes: ByteArray): ThemeNode? {
             val content = bytes.decodeToString()
@@ -709,7 +709,7 @@ internal class ThemeScene private constructor(
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
             if (options.outWidth <= 0 || options.outHeight <= 0) return null
             options.inJustDecodeBounds = false
-            while (maxOf(options.outWidth, options.outHeight) / options.inSampleSize.coerceAtLeast(1) > 1024) {
+            while (maxOf(options.outWidth, options.outHeight) / options.inSampleSize.coerceAtLeast(1) > 512) {
                 options.inSampleSize = options.inSampleSize.coerceAtLeast(1) * 2
             }
             return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)

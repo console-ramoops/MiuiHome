@@ -27,9 +27,11 @@ import kotlinx.coroutines.withContext
 internal object FactoryArt {
     private const val MATCH_FACTORY_ONLY = 0x00200000L
     private const val ROOT = "assets/flutter_assets/assets/"
-    private val images = object : LruCache<String, Bitmap>(5 * 1024 * 1024) {
+    private val images = object : LruCache<String, Bitmap>(2 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
     }
+
+    fun clear() = images.evictAll()
 
     private fun <T> read(context: Context, file: String, decode: (InputStream) -> T): T? = runCatching {
         val flags = PackageManager.PackageInfoFlags.of(MATCH_FACTORY_ONLY)
@@ -53,7 +55,7 @@ internal object FactoryArt {
             if (vector) {
                 val svg = SVG.getFromInputStream(input)
                 val ratio = svg.documentAspectRatio.takeIf { it > 0f } ?: 1f
-                val height = (width / ratio).roundToInt().coerceIn(1, 2048)
+                val height = (width / ratio).roundToInt().coerceIn(1, 1024)
                 val result = createBitmap(width, height)
                 svg.documentWidth = width.toFloat()
                 svg.documentHeight = height.toFloat()
